@@ -125,17 +125,48 @@ local function registerPart(self, part)
     return part
 end
 
---- Трансформ детали через матрицу мира.
---- Entity:SetScale в GMod нет: масштаб задаётся только матрицей,
---- а позицию/угол тоже пишем в матрицу, чтобы SetAngles не сносил масштаб.
+--- Трансформ детали. Entity:SetScale в GMod нет, а доступность матричного
+--- трансформа зависит от сборки движка: пробуем кости (как голограммы Wiremod),
+--- иначе матрицу мира, иначе деталь остаётся родного размера модели.
+local partScaleModes = {}
+
+local function partScaleMode(part)
+    local model = part:GetModel()
+    local mode = partScaleModes[model]
+    if mode then return mode end
+    mode = "none"
+    if part.ManipulateBoneScale then
+        local ok, n = pcall(function() return part:GetBoneCount() end)
+        if ok and n and n > 0 then mode = "bone" end
+    end
+    if mode == "none" and part.GetWorldTransformMatrix then
+        local ok, m = pcall(function() return part:GetWorldTransformMatrix() end)
+        if ok and m and m.SetScale then mode = "matrix" end
+    end
+    partScaleModes[model] = mode
+    return mode
+end
+
 local function partTransform(part, pos, ang, sx, sy, sz)
     if not IsValid(part) then return end
-    part:EnableMatrixTransform(true)
-    local m = part:GetWorldTransformMatrix()
-    if not m then return end
-    if pos then m:SetPos(pos) end
-    if ang then m:SetAngles(ang) end
-    if sx and m.SetScale then m:SetScale(Vector(sx, sy, sz)) end
+    local mode = partScaleMode(part)
+    if mode == "matrix" then
+        local m = part:GetWorldTransformMatrix()
+        if m then
+            if pos then m:SetPos(pos) end
+            if ang then m:SetAngles(ang) end
+            if sx then m:SetScale(Vector(sx, sy, sz)) end
+            return
+        end
+        mode = "none"
+    end
+    if pos then part:SetPos(pos) end
+    if ang then part:SetAngles(ang) end
+    if sx and mode == "bone" then
+        local v = Vector(sx, sy, sz)
+        local n = part:GetBoneCount() or 0
+        for b = 0, n - 1 do part:ManipulateBoneScale(b, v) end
+    end
 end
 
 local function partScaleM(part, sx, sy, sz)

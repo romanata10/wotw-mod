@@ -133,7 +133,36 @@ function ENT:Initialize()
     self.Legs = {}
     self.Turrets = {}
     self.Enemies = {}
+    self.MainTarget = nil
+    self.Waypoint = nil
+    self.IdleUntil = 0
+    self.StuckT = 0
+    self.OrbitDir = 1
+    self.OrbitFlipT = 0
+    self.NextStomp = 0
+    self.SpecialT = -100
+    self.Dead = false
+    self.RemoveAt = 0
+    self.ExceedLimit = false
+    self.Velocity = Vector(0, 0, 0)
+    self.BodyPos = self:GetPos() + Vector(0, 0, 350)
+    self.BodyAng = Angle(0, self:GetAngles().y, 0)
+    self.Yaw = self:GetAngles().y
+    self.Pitch = 0
+    self.Roll = 0
+    self.LastThink = 0
+    self.LastDamageT = -100
+    self.FxLast = 0
+    self.WOTWType = self.WOTWType or CLASS_TYPE[self:GetClass()] or "walker"
+    self.Def = WOTW.Defs and WOTW.Defs[self.WOTWType]
 
+    local ok, err = xpcall(function() self:WOTWInitBody() end, debug.traceback)
+    if not ok then
+        print("[WOTW-DIAG] Ошибка инициализации треножника:\n" .. tostring(err))
+    end
+end
+
+function ENT:WOTWInitBody()
     self.WOTWType = self.WOTWType or CLASS_TYPE[self:GetClass()] or "walker"
     local def = WOTW.Defs[self.WOTWType]
     self.Def = def
