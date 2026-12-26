@@ -139,6 +139,24 @@ WOTW.Models = {
 print("[WOTW] примитивы: сфера=" .. WOTW.Models.Sphere .. " куб=" .. WOTW.Models.Box
     .. " цилиндр=" .. WOTW.Models.Cylinder .. " конус=" .. WOTW.Models.Cone)
 
+-- Та же диагностика в чат при входе: видно без консоли
+do
+    local primDiagSent = false
+    hook.Add("Think", "WOTW_PrimDiag", function()
+        if primDiagSent then return end
+        primDiagSent = true
+        pcall(function()
+            local lp = LocalPlayer()
+            if lp and IsValid(lp) and chat and chat.AddText then
+                local col = Color(255, 180, 60)
+                chat.AddText(col, "[WOTW] сфера=" .. WOTW.Models.Sphere)
+                chat.AddText(col, "[WOTW] куб=" .. WOTW.Models.Box .. " цилиндр=" .. WOTW.Models.Cylinder .. " конус=" .. WOTW.Models.Cone)
+            end
+        end)
+        hook.Remove("Think", "WOTW_PrimDiag")
+    end)
+end
+
 local boundsCache = {}
 function WOTW.ModelSize(model)
     if boundsCache[model] then return boundsCache[model] end
