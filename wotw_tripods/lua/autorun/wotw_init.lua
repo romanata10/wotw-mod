@@ -2,7 +2,7 @@
 -- War of the Worlds: Tripods для Garry's Mod.
 -- Загрузка общих модулей, консольные переменные, серверные утилиты.
 WOTW = WOTW or {}
-WOTW.VERSION = "v10"
+WOTW.VERSION = "v11"
 
 if SERVER then
     AddCSLuaFile("wotw/definitions.lua")

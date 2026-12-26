@@ -66,12 +66,32 @@ WOTW.Mats = {
 ------------------------------------------------------------------------
 -- Модели-примитивы (с запасными вариантами)
 ------------------------------------------------------------------------
-local function pickModel(candidates)
-    for _, m in ipairs(candidates) do
-        local ok, exists = pcall(function() return file.Exists(m, "GAME") end)
-        if ok and exists then return m end
+local function probeModel(m)
+    local ok, ent = pcall(function() return ClientsideModel(m) end)
+    if not ok or not IsValid(ent) then return "missing" end
+    local okG, got = pcall(function() return ent:GetModel() end)
+    local okB, mins, maxs = pcall(function() return ent:GetModelBounds() end)
+    ent:Remove()
+    if not okG then return "unknown" end
+    if got == "error.mdl" or got ~= m then return "missing" end
+    if okB and mins and maxs then
+        local s = maxs - mins
+        if s.x <= 0 or s.y <= 0 or s.z <= 0 then return "missing" end
     end
-    return candidates[#candidates]
+    return "ok"
+end
+
+local function pickModel(candidates)
+    local fallback = nil
+    for _, m in ipairs(candidates) do
+        local st = probeModel(m)
+        if st == "ok" then return m end
+        if st == "unknown" and not fallback then
+            local okF, exists = pcall(function() return file.Exists(m, "GAME") end)
+            if okF and exists then fallback = m end
+        end
+    end
+    return fallback or candidates[#candidates]
 end
 
 WOTW.Models = {
@@ -158,8 +178,17 @@ local function partScaleMode(part)
         if ok and m and m.SetScale then mode = "matrix" end
     end
     if mode == "none" and part.SetModelScale then mode = "modelscale" end
+    print("[WOTW] scale-mode " .. tostring(model) .. " = " .. mode)
     partScaleModes[model] = mode
     return mode
+end
+
+local function applyModelScale(part, sx, sy, sz)
+    local okM, mdl = pcall(function() return part:GetModel() end)
+    local ms = (okM and mdl) and WOTW.ModelSize(mdl) or Vector(48, 48, 48)
+    local vol = math.max(ms.x * ms.y * ms.z, 1)
+    local s = math.pow(math.max((sx * sy * sz) / vol, 0.0001), 1 / 3)
+    pcall(function() part:SetModelScale(s, 0) end)
 end
 
 local function partTransform(part, pos, ang, sx, sy, sz)
@@ -180,14 +209,14 @@ local function partTransform(part, pos, ang, sx, sy, sz)
     if sx and mode == "bone" then
         local v = Vector(sx, sy, sz)
         local n = part:GetBoneCount() or 0
-        for b = 0, n - 1 do part:ManipulateBoneScale(b, v) end
+        if n > 0 then
+            for b = 0, n - 1 do part:ManipulateBoneScale(b, v) end
+        elseif part.SetModelScale then
+            applyModelScale(part, sx, sy, sz)
+        end
     end
     if sx and mode == "modelscale" then
-        local okM, mdl = pcall(function() return part:GetModel() end)
-        local ms = (okM and mdl) and WOTW.ModelSize(mdl) or Vector(48, 48, 48)
-        local vol = math.max(ms.x * ms.y * ms.z, 1)
-        local s = math.pow(math.max((sx * sy * sz) / vol, 0.0001), 1 / 3)
-        pcall(function() part:SetModelScale(s, 0) end)
+        applyModelScale(part, sx, sy, sz)
     end
 end
 
