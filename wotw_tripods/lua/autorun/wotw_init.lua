@@ -2,6 +2,7 @@
 -- War of the Worlds: Tripods для Garry's Mod.
 -- Загрузка общих модулей, консольные переменные, серверные утилиты.
 WOTW = WOTW or {}
+WOTW.VERSION = "v2"
 
 if SERVER then
     AddCSLuaFile("wotw/definitions.lua")
@@ -49,6 +50,18 @@ if SERVER then
     CV("wotw_passive", "0", "Треножники только ходят, не атакуют (1 = да)")
     CV("wotw_slave_cap", "6", "Максимум рабов у одного белого треножника")
     CV("wotw_debug_ik", "0", "Показать отладку процедурных ног (линии бедро-колено-стопа)")
+end
+
+if SERVER then
+    -- На гейммодах без Sandbox конваров sbox_max* может не существовать:
+    -- при отсутствующем конваре Sandbox считает лимит равным 0 и блокирует любой спавн.
+    if not GetConVar("sbox_maxnpcs") then
+        CreateConVar("sbox_maxnpcs", "50", { FCVAR_ARCHIVE, FCVAR_REPLICATED }, "Максимум NPC одного игрока")
+    end
+    if not GetConVar("sbox_maxsents") then
+        CreateConVar("sbox_maxsents", "256", { FCVAR_ARCHIVE, FCVAR_REPLICATED }, "Максимум сущностей одного игрока")
+    end
+    print("[War of the Worlds Tripods] версия " .. WOTW.VERSION .. " загружена. Треножники: вкладка NPCs -> War of the Worlds.")
 end
 
 function WOTW.CVar(name, def)
@@ -197,6 +210,11 @@ if SERVER then
             filter = ply,
         })
         local pos = tr.HitPos + Vector(0, 0, 50)
+        local maxT = WOTW.CVarInt("wotw_max_tripods", 6)
+        if maxT > 0 and WOTW.CountTripods and WOTW.CountTripods() >= maxT then
+            WOTW.NotifyTripodLimit(ply)
+            return
+        end
         local ent = ents.Create(class)
         if not IsValid(ent) then return end
         ent:SetPos(pos)
@@ -229,7 +247,7 @@ if SERVER then
         if str ~= "npcs" and str ~= "sents" then return nil end
         if limit < 0 then return nil end
         local ct = countPlayerTripods(ply, str)
-        if ct > 0 and (count - ct) < limit then return true end
+        if ct > 0 and ((count - ct) < limit or ct >= count) then return true end
         return nil
     end)
 
