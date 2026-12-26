@@ -211,6 +211,44 @@ if SERVER then
     concommand.Add("wotw_spawn_white", function(ply) spawnTripod(ply, "wotw_white") end)
     concommand.Add("wotw_spawn_red", function(ply) spawnTripod(ply, "wotw_red") end)
 
+    --- Треножники не должны занимать общий лимит Sandbox: sbox_maxnpcs по умолчанию
+    --- всего 10, а мёртвый треножник ещё 7 секунд числится в счётчике игрока.
+    --- Хуком PlayerCheckLimit вычитаем свои сущности из счётчика.
+    local function countPlayerTripods(ply, countType)
+        local n = 0
+        for _, t in ipairs(ents.GetAll()) do
+            if IsValid(t) and WOTW.IsTripodClass and WOTW.IsTripodClass(t:GetClass())
+                and t:GetCreator() == ply and t.WOTWCountType == countType then
+                n = n + 1
+            end
+        end
+        return n
+    end
+
+    hook.Add("PlayerCheckLimit", "WOTW.TripodSandboxExempt", function(ply, str, count, limit)
+        if str ~= "npcs" and str ~= "sents" then return nil end
+        if limit < 0 then return nil end
+        local ct = countPlayerTripods(ply, str)
+        if ct > 0 and (count - ct) < limit then return true end
+        return nil
+    end)
+
+    --- Метка, в какой Sandbox-счётчик попала сущность + наш лимит с сообщением
+    local function tripodSpawnedHandler(countType)
+        return function(ply, ent)
+            if not IsValid(ent) then return end
+            if not (WOTW.IsTripodClass and WOTW.IsTripodClass(ent:GetClass())) then return end
+            ent.WOTWCountType = countType
+            local maxT = WOTW.CVarInt("wotw_max_tripods", 6)
+            if maxT > 0 and WOTW.CountTripods and WOTW.CountTripods() > maxT then
+                ent:Remove()
+                WOTW.NotifyTripodLimit(ply)
+            end
+        end
+    end
+    hook.Add("PlayerSpawnedNPC", "WOTW.TripodSpawnedNPC", tripodSpawnedHandler("npcs"))
+    hook.Add("PlayerSpawnedSENT", "WOTW.TripodSpawnedSENT", tripodSpawnedHandler("sents"))
+
     --- Освободить всех рабов указанного (или последнего) белого треножника:
     --- раб просто погибает, игрок при этом возрождается обычным порядком.
     concommand.Add("wotw_free_slaves", function(ply)

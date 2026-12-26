@@ -85,6 +85,34 @@ local function countTripods()
     return n
 end
 
+WOTW.IsTripodClass = isTripodClass
+WOTW.CountTripods = countTripods
+
+--- Честное сообщение игроку о нашем лимите треножников (вместо молчаливого удаления)
+function WOTW.NotifyTripodLimit(ply)
+    if not IsValid(ply) then return end
+    local maxT = WOTW.CVarInt("wotw_max_tripods", 6)
+    ply:ChatPrint("[War of the Worlds] Достигнут лимит треножников (" .. maxT ..
+        "). Изменить: wotw_max_tripods <число> в консоли сервера (0 — без лимита).")
+end
+
+--- Спавн из вкладки Entities: заранее проверяем наш лимит и сообщаем игроку
+function ENT:SpawnFunction(ply, tr, className)
+    if CLIENT then return nil end
+    local maxT = WOTW.CVarInt("wotw_max_tripods", 6)
+    if maxT > 0 and countTripods() >= maxT then
+        WOTW.NotifyTripodLimit(ply)
+        return nil
+    end
+    local ent = ents.Create(className)
+    if not IsValid(ent) then return nil end
+    ent:SetPos(tr.HitPos + tr.HitNormal * 64)
+    ent:SetAngles(Angle(0, ply:EyeAngles().y, 0))
+    ent:Spawn()
+    ent:Activate()
+    return ent
+end
+
 local function lerpVec(a, b, t)
     return a + (b - a) * t
 end
