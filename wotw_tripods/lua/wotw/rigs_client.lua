@@ -66,17 +66,27 @@ WOTW.Mats = {
 ------------------------------------------------------------------------
 -- Модели-примитивы (с запасными вариантами)
 ------------------------------------------------------------------------
-local function probeModel(m)
+local probeMissingSize = false -- false = ещё не пробовали, nil = проба не удалась
+local function probeBoundsSize(m)
     local ok, ent = pcall(function() return ClientsideModel(m) end)
-    if not ok or not IsValid(ent) then return "missing" end
-    local okG, got = pcall(function() return ent:GetModel() end)
+    if not ok or not IsValid(ent) then return nil end
     local okB, mins, maxs = pcall(function() return ent:GetModelBounds() end)
-    ent:Remove()
-    if not okG then return "unknown" end
-    if got == "error.mdl" or got ~= m then return "missing" end
-    if okB and mins and maxs then
-        local s = maxs - mins
-        if s.x <= 0 or s.y <= 0 or s.z <= 0 then return "missing" end
+    pcall(function() ent:Remove() end)
+    if okB and mins and maxs then return maxs - mins end
+    return nil
+end
+
+local function probeModel(m)
+    local s = probeBoundsSize(m)
+    if not s then return "unknown" end
+    if s.x <= 0 or s.y <= 0 or s.z <= 0 then return "missing" end
+    if probeMissingSize == false then
+        probeMissingSize = probeBoundsSize("models/__wotw_missing_probe__.mdl")
+    end
+    if not probeMissingSize then return "unknown" end
+    local mb = probeMissingSize
+    if math.abs(s.x - mb.x) < 0.01 and math.abs(s.y - mb.y) < 0.01 and math.abs(s.z - mb.z) < 0.01 then
+        return "missing"
     end
     return "ok"
 end
@@ -442,7 +452,7 @@ end
 function WOTW.CleanupRig(ent)
     if ent.WOTVAll then
         for _, p in ipairs(ent.WOTVAll) do
-            if IsValid(p) then p:Remove() end
+            if IsValid(p) then pcall(function() p:Remove() end) end
         end
     end
     ent.WOTVAll = nil
@@ -450,6 +460,10 @@ function WOTW.CleanupRig(ent)
     ent.WOTVLegs = nil
     ent.WOTVRigBuilt = nil
 end
+
+hook.Add("EntityRemoved", "WOTW_RigCleanup", function(ent)
+    if ent.WOTVAll then WOTW.CleanupRig(ent) end
+end)
 
 ------------------------------------------------------------------------
 -- Обновление рига каждый кадр
@@ -1015,6 +1029,9 @@ hook.Add("Think", "WOTW_RigsThink", function()
     -- кэш списка сущностей: полный скан классов только 2 раза в секунду
     if ct >= rigCacheT then
         rigCacheT = ct + 0.5
+        for _, old in ipairs(rigCacheTripods) do
+            if old.WOTVAll and not IsValid(old) then WOTW.CleanupRig(old) end
+        end
         rigCacheTripods = {}
         for _, cls in ipairs(TRIPOD_CLASSES) do
             for _, ent in ipairs(ents.FindByClass(cls)) do

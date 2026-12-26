@@ -299,8 +299,8 @@ local function buildWhite(ent, def)
     end
 
     -- яйцевидный серебристый корпус
-    P(MD.Sphere, M.white_silver, Vector(0, 0, 0), nil, Vector(352, 302, 266), "body", true)
-    P(MD.Sphere, M.white_dark, Vector(0, 0, -118), nil, Vector(238, 228, 124))
+    P(MD.Sphere, M.white_silver, Vector(0, 0, 0), nil, Vector(332, 292, 302), "body", true)
+    P(MD.Sphere, M.white_dark, Vector(0, 0, -132), nil, Vector(225, 218, 130))
 
     -- тёмный экваториальный шов + зелёные огни по нему (как на фото)
     for k = 1, 14 do
@@ -421,8 +421,8 @@ local function buildRed(ent, def)
     end
 
     -- яйцевидный глянцевый красный корпус
-    P(MD.Sphere, M.red_gloss, Vector(0, 0, 0), nil, Vector(368, 314, 290), "body", true)
-    P(MD.Sphere, M.red_dark, Vector(0, 0, -128), nil, Vector(260, 240, 140))
+    P(MD.Sphere, M.red_gloss, Vector(0, 0, 0), nil, Vector(348, 306, 322), "body", true)
+    P(MD.Sphere, M.red_dark, Vector(0, 0, -140), nil, Vector(248, 232, 148))
 
     -- золотая полоса и тёмная полоса под ней (как на фото 1953 года)
     for k = 1, 18 do
