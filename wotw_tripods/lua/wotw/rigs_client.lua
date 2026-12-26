@@ -13,16 +13,11 @@ include("wotw/ik.lua")
 -- Материалы
 ------------------------------------------------------------------------
 local function vmat(name, col, tex, extra)
-    local params = {
-        ["$color"] = col,
-        ["$model"] = "1",
-    }
-    -- basetexture не задаём: внешние текстуры (phoenix_storms) могут отсутствовать,
-    -- из-за чего весь риг рендерился клетчатой ERROR-текстурой
-    if extra then
-        for k, v in pairs(extra) do params[k] = v end
-    end
-    CreateMaterial(name, "VertexLitGeneric", params)
+    -- Плоский цвет через UnlitGeneric: не нужна ни текстура, ни вершинные цвета,
+    -- поэтому материал рендерится цветом в любой сборке (нет чёрных силуэтов
+    -- и ERROR-клеток). Аргументы tex/extra намеренно не используются: внешние
+    -- текстуры (phoenix_storms) могут отсутствовать.
+    CreateMaterial(name, "UnlitGeneric", { ["$color"] = col })
     return name
 end
 
@@ -87,22 +82,28 @@ WOTW.Models = {
         "models/props_junk/popcan001a.mdl",
     }),
     Box = pickModel({
+        "models/props_c17/concrete_block001a.mdl",
         "models/hunter/blocks/cube1x1x1.mdl",
         "models/hunter/blocks/cube025x025x025.mdl",
-        "models/props_c17/concrete_block001a.mdl",
         "models/props_junk/popcan001a.mdl",
+        "models/props_junk/watermelon01.mdl",
     }),
     Cylinder = pickModel({
-        "models/hunter/misc/cylinder025x025x025.mdl",
         "models/props_c17/canister001a.mdl",
         "models/props_junk/metal_paintcan001a.mdl",
+        "models/hunter/misc/cylinder025x025x025.mdl",
+        "models/props_junk/popcan001a.mdl",
+        "models/props_junk/watermelon01.mdl",
     }),
     Cone = pickModel({
+        "models/props_junk/traffic_cone001a.mdl",
         "models/hunter/misc/cone025x05x05.mdl",
         "models/hunter/misc/cone025x025x025.mdl",
-        "models/props_junk/traffic_cone001a.mdl",
+        "models/props_junk/watermelon01.mdl",
     }),
 }
+print("[WOTW] примитивы: сфера=" .. WOTW.Models.Sphere .. " куб=" .. WOTW.Models.Box
+    .. " цилиндр=" .. WOTW.Models.Cylinder .. " конус=" .. WOTW.Models.Cone)
 
 local boundsCache = {}
 function WOTW.ModelSize(model)
@@ -156,6 +157,7 @@ local function partScaleMode(part)
         local ok, m = pcall(function() return part:GetWorldTransformMatrix() end)
         if ok and m and m.SetScale then mode = "matrix" end
     end
+    if mode == "none" and part.SetModelScale then mode = "modelscale" end
     partScaleModes[model] = mode
     return mode
 end
@@ -179,6 +181,13 @@ local function partTransform(part, pos, ang, sx, sy, sz)
         local v = Vector(sx, sy, sz)
         local n = part:GetBoneCount() or 0
         for b = 0, n - 1 do part:ManipulateBoneScale(b, v) end
+    end
+    if sx and mode == "modelscale" then
+        local okM, mdl = pcall(function() return part:GetModel() end)
+        local ms = (okM and mdl) and WOTW.ModelSize(mdl) or Vector(48, 48, 48)
+        local vol = math.max(ms.x * ms.y * ms.z, 1)
+        local s = math.pow(math.max((sx * sy * sz) / vol, 0.0001), 1 / 3)
+        pcall(function() part:SetModelScale(s, 0) end)
     end
 end
 
