@@ -158,7 +158,12 @@ function ENT:Initialize()
 
     local ok, err = xpcall(function() self:WOTWInitBody() end, debug.traceback)
     if not ok then
-        print("[WOTW-DIAG] Ошибка инициализации треножника:\n" .. tostring(err))
+        local msg = "[WOTW-DIAG] Ошибка инициализации треножника:\n" .. tostring(err)
+        print(msg)
+        file.Write("wotw_diag.txt", msg)
+        for _, p in ipairs(player.GetAll()) do
+            if IsValid(p) then p:ChatPrint("[WOTW-DIAG] Ошибка инициализации треножника. Подробности: файл data/wotw_diag.txt") end
+        end
     end
 end
 
@@ -1455,29 +1460,85 @@ function ENT:Think()
     if self.Dead then
         if math.random() < 0.08 then
             local ef = EffectData()
-            ef:SetOrigin(self.BodyPos + Vector(math.random(-120, 120), math.random(-120, 120), math.random(-40, 80)))
+            ef:SetOrigin((self.BodyPos or self:GetPos()) + Vector(math.random(-120, 120), math.random(-120, 120), math.random(-40, 80)))
             util.Effect("wotw_stepdust", ef, true)
         end
-        if ct >= self.RemoveAt then
+        if ct >= (self.RemoveAt or 0) then
             self:Remove()
         end
         return true
+    end
+
+    -- Самовосстановление: если Initialize упал на полпути, достраиваем
+    -- состояние здесь, чтобы треножник жил дальше, а не спамил ошибками.
+    if not self.Def then
+        self.WOTWType = self.WOTWType or CLASS_TYPE[self:GetClass()] or "walker"
+        self.Def = WOTW.Defs and WOTW.Defs[self.WOTWType]
+    end
+    local def = self.Def
+    if def then
+        if not self.BodyPos then self.BodyPos = self:GetPos() + Vector(0, 0, 350) end
+        if not self.BodyAng then self.BodyAng = Angle(0, self.Yaw or self:GetAngles().y, 0) end
+        if not self.Velocity then self.Velocity = Vector(0, 0, 0) end
+        if not self.Legs then self.Legs = {} end
+        if #self.Legs < #def.Legs then
+            local yawAng = Angle(0, self.Yaw or self:GetAngles().y, 0)
+            for i, ld in ipairs(def.Legs) do
+                if not self.Legs[i] then
+                    local homeOff = Vector(ld.Home):Rotate(yawAng)
+                    local wx, wy = self.BodyPos.x + homeOff.x, self.BodyPos.y + homeOff.y
+                    local gp, gn = WOTW.TraceGroundAt(wx, wy, self.BodyPos.z, self)
+                    local foot = gp + gn * (def.AnkleH or 24)
+                    self.Legs[i] = {
+                        Hip = ld.Hip, Home = ld.Home, Pole = ld.Pole,
+                        Foot = foot, State = "stance", StepT = 0, StepDur = 0.3,
+                        From = foot, To = foot, StepH = 40, Group = 1,
+                    }
+                end
+            end
+            for gi, group in ipairs(def.GaitGroups or {}) do
+                for _, li in ipairs(group) do
+                    if self.Legs[li] then self.Legs[li].Group = gi end
+                end
+            end
+        end
+        if not self.Turrets then self.Turrets = {} end
+        for i = 1, #def.Turrets do
+            if not self.Turrets[i] then
+                self.Turrets[i] = { Yaw = 0, Pitch = 0, State = "idle", Timer = 0, Charge = 0, Target = nil, NextScan = 0, BurstAcc = 0 }
+            end
+        end
     end
 
     local dt = ct - (self.LastThink or ct)
     self.LastThink = ct
     if dt <= 0 or dt > 0.1 then dt = 0.033 end
 
-    if ct >= (self.NextScan or 0) then
-        self.NextScan = ct + 0.3
-        self:ScanEnemies(ct)
+    -- Подсистемы в pcall: падение одной не должно ронять остальные и SyncNW.
+    -- Первая ошибка каждой подсистемы пишется в консоль и в data/wotw_diag.txt.
+    local function subsystem(name, fn)
+        local ok, err = pcall(fn)
+        if not ok then
+            self.WOTVDiagSeen = self.WOTVDiagSeen or {}
+            if not self.WOTVDiagSeen[name] then
+                self.WOTVDiagSeen[name] = tostring(err)
+                local msg = "[WOTW-DIAG] " .. name .. " error:\n" .. tostring(err)
+                print(msg)
+                file.Write("wotw_diag.txt", msg)
+            end
+        end
     end
 
-    self:MoveThink(dt, ct)
-    self:IKThink(dt, ct)
-    self:CombatThink(dt, ct)
-    self:AbilitiesThink(dt, ct)
-    self:SyncNW()
+    if ct >= (self.NextScan or 0) then
+        self.NextScan = ct + 0.3
+        subsystem("ScanEnemies", function() self:ScanEnemies(ct) end)
+    end
+
+    subsystem("MoveThink", function() self:MoveThink(dt, ct) end)
+    subsystem("IKThink", function() self:IKThink(dt, ct) end)
+    subsystem("CombatThink", function() self:CombatThink(dt, ct) end)
+    subsystem("AbilitiesThink", function() self:AbilitiesThink(dt, ct) end)
+    subsystem("SyncNW", function() self:SyncNW() end)
     self:NextThink(ct + 0.033)
     return true
 end

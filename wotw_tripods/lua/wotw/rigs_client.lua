@@ -679,16 +679,18 @@ function WOTW.UpdateRig(ent)
         if IsValid(entry.Part) then
             local wPos, wAng
             if entry.Group == "body" then
-                wPos = visPos + Vector(entry.Pos):Rotate(visAng)
+                local rv0 = entry.Pos and Vector(entry.Pos):Rotate(visAng)
+                if rv0 then wPos = visPos + rv0 end
                 wAng = visAng * entry.Ang
             else
                 local idx = tonumber(string.sub(entry.Group, 7)) or 1
                 local tDef = def.Turrets[idx]
                 if tDef then
                     local tAng = ent:GetNW2Angle("wotw_turret" .. idx, Angle(0, 0, 0))
-                    local origin = visPos + Vector(tDef.Offset):Rotate(visAng)
-                    local v = Vector(entry.Pos):Rotate(tAng):Rotate(visAng)
-                    wPos = origin + v
+                    local ro = Vector(tDef.Offset):Rotate(visAng)
+                    local rv1 = entry.Pos and Vector(entry.Pos):Rotate(tAng)
+                    local rv = rv1 and rv1:Rotate(visAng)
+                    if ro and rv then wPos = visPos + ro + rv end
                     wAng = visAng * tAng * entry.Ang
                 end
             end
