@@ -2,7 +2,7 @@
 -- War of the Worlds: Tripods для Garry's Mod.
 -- Загрузка общих модулей, консольные переменные, серверные утилиты.
 WOTW = WOTW or {}
-WOTW.VERSION = "v6"
+WOTW.VERSION = "v7"
 
 if SERVER then
     AddCSLuaFile("wotw/definitions.lua")
@@ -62,6 +62,10 @@ if SERVER then
         CreateConVar("sbox_maxsents", "256", { FCVAR_ARCHIVE, FCVAR_REPLICATED }, "Максимум сущностей одного игрока")
     end
     print("[War of the Worlds Tripods] версия " .. WOTW.VERSION .. " загружена. Треножники: вкладка NPCs -> War of the Worlds.")
+    -- Приветствие в чат при входе: по нему сразу видно, какая версия мода запущена
+    hook.Add("PlayerInitialSpawn", "WOTW.Greet", function(ply)
+        ply:ChatPrint("[War of the Worlds Tripods] версия мода: " .. WOTW.VERSION .. ". Треножники: вкладка NPCs -> War of the Worlds.")
+    end)
 end
 
 function WOTW.CVar(name, def)
