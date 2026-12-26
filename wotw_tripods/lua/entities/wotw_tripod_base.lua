@@ -216,7 +216,7 @@ function ENT:WOTWInitBody()
     self.Legs = {}
     local yawAng = Angle(0, self.Yaw, 0)
     for i, ld in ipairs(def.Legs) do
-        local homeOff = Vector(ld.Home):Rotate(yawAng)
+        local homeOff = WOTW.RotV(ld.Home, yawAng)
         local wx, wy = self.BodyPos.x + homeOff.x, self.BodyPos.y + homeOff.y
         local gp, gn = WOTW.TraceGroundAt(wx, wy, self.BodyPos.z, self)
         local foot = gp + gn * def.AnkleH
@@ -279,11 +279,11 @@ end
 -- Утилиты трансформации
 ------------------------------------------------------------------------
 function ENT:LocalToWorld(vec)
-    return self.BodyPos + Vector(vec):Rotate(self.BodyAng)
+    return self.BodyPos + WOTW.RotV(vec, self.BodyAng)
 end
 
 function ENT:TurretOrigin(tDef)
-    return self.BodyPos + Vector(tDef.Offset):Rotate(self.BodyAng)
+    return self.BodyPos + WOTW.RotV(tDef.Offset, self.BodyAng)
 end
 
 function ENT:TurretMuzzleWorld(idx)
@@ -291,7 +291,7 @@ function ENT:TurretMuzzleWorld(idx)
     local st = self.Turrets[idx]
     local origin = self:TurretOrigin(tDef)
     local wAng = Angle(self.Pitch + st.Pitch, self.Yaw + st.Yaw, 0)
-    return origin + Vector(tDef.Muzzle):Rotate(wAng), wAng
+    return origin + WOTW.RotV(tDef.Muzzle, wAng), wAng
 end
 
 function ENT:AnchorWorld()
@@ -537,7 +537,7 @@ function ENT:IKThink(dt, ct)
     -- замер земли под домашними точками стоп
     local pts = {}
     for i, leg in ipairs(self.Legs) do
-        local homeYaw = Vector(leg.Home):Rotate(yawAng)
+        local homeYaw = WOTW.RotV(leg.Home, yawAng)
         local gp, gn = WOTW.TraceGroundAt(pos.x + homeYaw.x, pos.y + homeYaw.y, pos.z, self)
         leg.GroundHome = gp
         leg.GroundNormalHome = gn
@@ -578,7 +578,7 @@ function ENT:IKThink(dt, ct)
     local sumY, cnt = 0, 0
     for _, leg in ipairs(self.Legs) do
         if leg.GroundHome then
-            local rotated = Vector(leg.Home):Rotate(self.BodyAng)
+            local rotated = WOTW.RotV(leg.Home, self.BodyAng)
             local wantY = leg.GroundHome.z + def.AnkleH - rotated.z
             sumY = sumY + wantY
             cnt = cnt + 1
@@ -594,7 +594,7 @@ function ENT:IKThink(dt, ct)
     local lead = 0.32
     local candidates = {}
     for i, leg in ipairs(self.Legs) do
-        local rotated = Vector(leg.Home):Rotate(self.BodyAng)
+        local rotated = WOTW.RotV(leg.Home, self.BodyAng)
         local pred = pos + rotated + Vector(self.Velocity.x, self.Velocity.y, 0) * lead
         local gp, gn = WOTW.TraceGroundAt(pred.x, pred.y, pos.z, self)
         leg.PredPos = gp + gn * def.AnkleH
@@ -1485,7 +1485,7 @@ function ENT:Think()
             local yawAng = Angle(0, self.Yaw or self:GetAngles().y, 0)
             for i, ld in ipairs(def.Legs) do
                 if not self.Legs[i] then
-                    local homeOff = Vector(ld.Home):Rotate(yawAng)
+                    local homeOff = WOTW.RotV(ld.Home, yawAng)
                     local wx, wy = self.BodyPos.x + homeOff.x, self.BodyPos.y + homeOff.y
                     local gp, gn = WOTW.TraceGroundAt(wx, wy, self.BodyPos.z, self)
                     local foot = gp + gn * (def.AnkleH or 24)

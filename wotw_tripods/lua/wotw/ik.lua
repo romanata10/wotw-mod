@@ -11,7 +11,9 @@ local UP = Vector(0, 0, 1)
 --- Копия вектора, повёрнутого на угол. Vector:Rotate в GMod меняет вектор
 --- на месте, поэтому оригинал из определений всегда копируем.
 function WOTW.RotV(v, ang)
-    return Vector(v):Rotate(ang)
+    local c = Vector(v)
+    c:Rotate(ang)
+    return c
 end
 
 --- Разница углов в градусах, свёрнутая к диапазону [-180, 180]

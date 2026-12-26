@@ -173,6 +173,20 @@ local function partScaleM(part, sx, sy, sz)
     partTransform(part, nil, nil, sx, sy, sz)
 end
 
+--- Композиция углов: сначала b, потом a (Angle * Angle в GMod не работает).
+--- Поворачиваем базис b углом a и восстанавливаем углы из базиса.
+local function angCompose(a, b)
+    local f = WOTW.RotV(b:Forward(), a)
+    local u = WOTW.RotV(b:Up(), a)
+    local pitch = math.deg(math.asin(math.Clamp(f.z, -1, 1)))
+    local yaw = math.deg(math.atan2(f.y, f.x))
+    local r = f:Cross(u)
+    local baseAng = Angle(pitch, yaw, 0)
+    local roll = math.deg(math.atan2(r:Dot(baseAng:Up()), r:Dot(baseAng:Right())))
+    return Angle(pitch, yaw, roll)
+end
+
+
 --- Деталь корпуса/башни: pos/ang локальные, size - желаемый мировой размер.
 --- group: "body" или "turret1"/"turret2" (номер - индекс башни в определениях)
 function WOTW.RigPart(self, model, mat, pos, ang, size, group, shadow)
@@ -393,7 +407,7 @@ local function updateLegs(ent, visPos, visAng, def, ct, ftime)
     local entPos = ent:GetPos()
     for i, leg in enumerateLegs(ent) do
         local ld = leg.Def
-        local hip = visPos + Vector(ld.Hip):Rotate(visAng)
+        local hip = visPos + WOTW.RotV(ld.Hip, visAng)
         local target = ent:GetNW2Vector("wotw_foot" .. i, leg.Foot)
         if target:LengthSqr() < 1 then target = leg.Foot end
         if not leg.FootInit then
@@ -409,7 +423,7 @@ local function updateLegs(ent, visPos, visAng, def, ct, ftime)
             end
         end
         local foot = leg.Foot
-        local pole = Vector(ld.Pole):Rotate(visAng)
+        local pole = WOTW.RotV(ld.Pole, visAng)
         local knee = WOTW.SolveKnee(hip, foot, pole, def.UpperLen, def.LowerLen)
 
         WOTW.SetSeg(leg.Upper, hip, knee)
@@ -509,9 +523,9 @@ local function updateBeams(ent, visPos, visAng, def, ct)
     for i, beam in ipairs(ent.WOTVBeams or {}) do
         local tDef = beam.TDef
         local turretAng = ent:GetNW2Angle("wotw_turret" .. i, Angle(0, 0, 0))
-        local origin = visPos + Vector(tDef.Offset):Rotate(visAng)
-        local wAng = visAng * turretAng
-        local muzzle = origin + Vector(tDef.Muzzle):Rotate(wAng)
+        local origin = visPos + WOTW.RotV(tDef.Offset, visAng)
+        local wAng = angCompose(visAng, turretAng)
+        local muzzle = origin + WOTW.RotV(tDef.Muzzle, wAng)
         local firing = ent:GetNW2Bool("wotw_firing" .. i, false)
         local muzzleT = ent:GetNW2Float("wotw_muzzle" .. i, -100)
         local isMG = (tDef.Kind == "mg")
@@ -564,13 +578,13 @@ end
 
 local function updateTentacles(ent, visPos, visAng, ct)
     for _, tent in ipairs(ent.WOTVTentacles or {}) do
-        local anchorW = visPos + Vector(tent.Anchor):Rotate(visAng)
+        local anchorW = visPos + WOTW.RotV(tent.Anchor, visAng)
         if tent.Kind == "decor" then
             local sway = Vector(math.sin(ct * 1.4 + tent.Phase) * 14, math.cos(ct * 1.1 + tent.Phase * 2) * 14,
                 math.sin(ct * 0.9 + tent.Phase) * 12)
             local pts = { anchorW }
             for _, lp in ipairs(tent.Points) do
-                pts[#pts + 1] = anchorW + Vector(lp):Rotate(visAng) + sway
+                pts[#pts + 1] = anchorW + WOTW.RotV(lp, visAng) + sway
             end
             for si, seg in ipairs(tent.Segs) do
                 if pts[si] and pts[si + 1] then
@@ -587,7 +601,7 @@ local function updateTentacles(ent, visPos, visAng, ct)
             local endPos
             if phase == 0 or grabPos:LengthSqr() < 1 then
                 local hang = Vector(tent.Hang or Vector(40, -30, -230))
-                endPos = anchorW + Vector(hang):Rotate(visAng)
+                endPos = anchorW + WOTW.RotV(hang, visAng)
                 endPos = endPos + Vector(math.sin(ct * 1.3 + 2) * 12, math.cos(ct * 1.7) * 12, math.sin(ct * 2.1) * 8)
             else
                 endPos = grabPos
@@ -679,19 +693,19 @@ function WOTW.UpdateRig(ent)
         if IsValid(entry.Part) then
             local wPos, wAng
             if entry.Group == "body" then
-                local rv0 = entry.Pos and Vector(entry.Pos):Rotate(visAng)
+                local rv0 = entry.Pos and WOTW.RotV(entry.Pos, visAng)
                 if rv0 then wPos = visPos + rv0 end
-                wAng = visAng * entry.Ang
+                wAng = angCompose(visAng, entry.Ang)
             else
                 local idx = tonumber(string.sub(entry.Group, 7)) or 1
                 local tDef = def.Turrets[idx]
                 if tDef then
                     local tAng = ent:GetNW2Angle("wotw_turret" .. idx, Angle(0, 0, 0))
-                    local ro = Vector(tDef.Offset):Rotate(visAng)
-                    local rv1 = entry.Pos and Vector(entry.Pos):Rotate(tAng)
-                    local rv = rv1 and rv1:Rotate(visAng)
+                    local ro = WOTW.RotV(tDef.Offset, visAng)
+                    local rv1 = entry.Pos and WOTW.RotV(entry.Pos, tAng)
+                    local rv = rv1 and WOTW.RotV(rv1, visAng)
                     if ro and rv then wPos = visPos + ro + rv end
-                    wAng = visAng * tAng * entry.Ang
+                    wAng = angCompose(visAng, angCompose(tAng, entry.Ang))
                 end
             end
             if wPos then
@@ -749,7 +763,7 @@ function WOTW.UpdateRig(ent)
     -- дым и огонь у подбитого треножника
     if dead and math.random() < 0.35 then
         local localP = Vector(def.Radius * math.random(-60, 60) * 0.01, def.Radius * math.random(-60, 60) * 0.01, math.random(-30, 90))
-        local wp = visPos + Vector(localP):Rotate(visAng)
+        local wp = visPos + WOTW.RotV(localP, visAng)
         local em = ParticleEmitter(wp)
         if em then
             local p = em:Add("particle/smokesprites_0001", wp)
@@ -775,7 +789,7 @@ function WOTW.UpdateRig(ent)
     elseif not dead then
         local hp = ent:GetNW2Int("wotw_health", def.Health)
         if hp < def.Health * 0.35 and math.random() < 0.12 then
-            local wp = visPos + Vector(def.Radius * 0.3, 0, 60):Rotate(visAng)
+            local wp = visPos + WOTW.RotV(Vector(def.Radius * 0.3, 0, 60), visAng)
             local em = ParticleEmitter(wp)
             if em then
                 local p = em:Add("particle/smokesprites_0001", wp)
