@@ -17,7 +17,8 @@ local function vmat(name, col, tex, extra)
         ["$color"] = col,
         ["$model"] = "1",
     }
-    if tex then params["$basetexture"] = tex end
+    -- basetexture не задаём: внешние текстуры (phoenix_storms) могут отсутствовать,
+    -- из-за чего весь риг рендерился клетчатой ERROR-текстурой
     if extra then
         for k, v in pairs(extra) do params[k] = v end
     end
@@ -82,12 +83,14 @@ WOTW.Models = {
     Sphere = pickModel({
         "models/hunter/misc/sphere1x1x1.mdl",
         "models/hunter/misc/sphere025x025x025.mdl",
-        "models/hunter/misc/sphere375x375x375.mdl",
+        "models/props_junk/watermelon01.mdl",
+        "models/props_junk/popcan001a.mdl",
     }),
     Box = pickModel({
         "models/hunter/blocks/cube1x1x1.mdl",
         "models/hunter/blocks/cube025x025x025.mdl",
         "models/props_c17/concrete_block001a.mdl",
+        "models/props_junk/popcan001a.mdl",
     }),
     Cylinder = pickModel({
         "models/hunter/misc/cylinder025x025x025.mdl",
@@ -104,12 +107,21 @@ WOTW.Models = {
 local boundsCache = {}
 function WOTW.ModelSize(model)
     if boundsCache[model] then return boundsCache[model] end
-    local ok, mins, maxs = pcall(util.GetModelBounds, model)
-    local size = Vector(12, 12, 12)
-    if ok and mins and maxs then
-        size = maxs - mins
-        if size.x <= 0 or size.y <= 0 or size.z <= 0 then size = Vector(12, 12, 12) end
+    local size = nil
+    if util.GetModelInfo then
+        local ok, info = pcall(util.GetModelInfo, model)
+        if ok and info and info.size and info.size.x > 0 and info.size.y > 0 and info.size.z > 0 then
+            size = info.size
+        end
     end
+    if not size and util.GetModelBounds then
+        local ok, mins, maxs = pcall(util.GetModelBounds, model)
+        if ok and mins and maxs then
+            local s = maxs - mins
+            if s.x > 0 and s.y > 0 and s.z > 0 then size = s end
+        end
+    end
+    if not size then size = Vector(48, 48, 48) end
     boundsCache[model] = size
     return size
 end
@@ -131,7 +143,8 @@ end
 local partScaleModes = {}
 
 local function partScaleMode(part)
-    local model = part:GetModel()
+    local okM, model = pcall(function() return part:GetModel() end)
+    if not okM or not model then model = "__unknown__" end
     local mode = partScaleModes[model]
     if mode then return mode end
     mode = "none"
@@ -279,7 +292,7 @@ local function legMats(tp)
     if tp == "walker" then
         return { Upper = M.walker_dark, Lower = M.walker_black, Joint = M.walker_rust, Collar = M.walker_rust, Foot = M.walker_black }
     elseif tp == "goliath" then
-        return { Upper = M.goliath_white, Lower = M.goliath_white, Joint = M.goliath_dark, Collar = M.goliath_red, Foot = M.goliath_red }
+        return { Upper = M.goliath_white, Lower = M.goliath_white, Joint = M.goliath_red, Collar = M.goliath_red, Foot = M.goliath_red }
     elseif tp == "white" then
         return { Upper = M.white_silver, Lower = M.white_silver, Joint = M.white_dark, Collar = M.dark_joint, Foot = M.white_dark }
     else
@@ -347,8 +360,8 @@ function WOTW.InitRig(ent)
                 leg.Toes[k] = WOTW.MakeFreePart(ent, MD.Cone, lm.Foot, Vector(30, 30, 150))
             end
         else
-            leg.Disc = WOTW.MakeFreePart(ent, MD.Cylinder, lm.Foot, Vector(92, 92, 20))
-            leg.Pad = WOTW.MakeFreePart(ent, MD.Cylinder, M.dark_joint, Vector(78, 78, 12))
+            leg.Disc = WOTW.MakeFreePart(ent, MD.Cylinder, lm.Foot, Vector(132, 132, 24))
+            leg.Pad = WOTW.MakeFreePart(ent, MD.Cylinder, M.dark_joint, Vector(110, 110, 14))
         end
         -- начальная позиция стопы из сети
         local nw = ent:GetNW2Vector("wotw_foot" .. i, Vector(0, 0, 0))
