@@ -3,7 +3,7 @@ include("wotw/definitions.lua")
 include("wotw/ik.lua")
 
 ENT.Base = "wotw_tripod_base"
-ENT.Type = "animate"
+ENT.Type = "anim"
 ENT.PrintName = "Красный треножник (Red)"
 ENT.Category = "War of the Worlds"
 ENT.Spawnable = true

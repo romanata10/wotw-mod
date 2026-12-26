@@ -8,7 +8,7 @@ if SERVER then
 end
 
 ENT.Base = "base_entity"
-ENT.Type = "animate"
+ENT.Type = "anim"
 ENT.PrintName = "Tripod Base"
 ENT.Category = "War of the Worlds"
 ENT.Spawnable = false

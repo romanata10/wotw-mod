@@ -3,7 +3,7 @@ include("wotw/definitions.lua")
 include("wotw/ik.lua")
 
 ENT.Base = "wotw_tripod_base"
-ENT.Type = "animate"
+ENT.Type = "anim"
 ENT.PrintName = "Голиаф (Goliath)"
 ENT.Category = "War of the Worlds"
 ENT.Spawnable = true

@@ -3,7 +3,7 @@
 -- живёт 5 секунд и жжёт всех стоящих в нём. Создаётся WOTW.SpawnBurnPatch
 -- при попадании луча в землю/стену/проп.
 ENT.Base = "base_entity"
-ENT.Type = "animate"
+ENT.Type = "anim"
 ENT.PrintName = "Горящий след луча"
 ENT.Category = "War of the Worlds"
 ENT.Spawnable = false
