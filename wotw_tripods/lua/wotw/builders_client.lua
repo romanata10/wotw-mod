@@ -178,7 +178,7 @@ local function buildGoliath(ent, def)
     P(MD.Sphere, M.goliath_white, Vector(-112, 0, 26), nil, Vector(172, 182, 172))
     P(MD.Sphere, M.goliath_dark, Vector(-6, 0, -104), nil, Vector(202, 192, 148))
     -- шея к голове
-    P(MD.Cylinder, M.goliath_white, Vector(128, 0, 92), AZ(0.62, 0, 0.72), Vector(68, 68, 175))
+    P(MD.Cylinder, M.goliath_white, Vector(135, 0, 112), AZ(0.62, 0, 0.72), Vector(68, 68, 205))
 
     -- спинной гребень из костяных пластин и шипов
     for i = 1, 5 do

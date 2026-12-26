@@ -106,7 +106,7 @@ WOTW.Defs = {
                 DPS = 540, Range = 2900, ChargeTime = 0.6, FireTime = 1.7, Cooldown = 2.0,
             },
             { -- голова - слабый луч
-                Kind = "heatray", Offset = V(165, 0, 125), Muzzle = V(120, 0, -5),
+                Kind = "heatray", Offset = V(170, 0, 155), Muzzle = V(120, 0, -5),
                 YawLimit = 180, PitchMin = -42, PitchMax = 52, TurnSpeed = 95,
                 DPS = 200, Range = 2400, ChargeTime = 0.4, FireTime = 2.3, Cooldown = 1.2,
             },

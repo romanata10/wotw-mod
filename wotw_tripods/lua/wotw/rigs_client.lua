@@ -106,12 +106,14 @@ end
 
 WOTW.Models = {
     Sphere = pickModel({
+        "models/wotw/prim_sphere.mdl",
         "models/hunter/misc/sphere1x1x1.mdl",
         "models/hunter/misc/sphere025x025x025.mdl",
         "models/props_junk/watermelon01.mdl",
         "models/props_junk/popcan001a.mdl",
     }),
     Box = pickModel({
+        "models/wotw/prim_box.mdl",
         "models/props_c17/concrete_block001a.mdl",
         "models/hunter/blocks/cube1x1x1.mdl",
         "models/hunter/blocks/cube025x025x025.mdl",
@@ -119,6 +121,7 @@ WOTW.Models = {
         "models/props_junk/watermelon01.mdl",
     }),
     Cylinder = pickModel({
+        "models/wotw/prim_cyl.mdl",
         "models/props_c17/canister001a.mdl",
         "models/props_junk/metal_paintcan001a.mdl",
         "models/hunter/misc/cylinder025x025x025.mdl",
@@ -126,6 +129,7 @@ WOTW.Models = {
         "models/props_junk/watermelon01.mdl",
     }),
     Cone = pickModel({
+        "models/wotw/prim_cone.mdl",
         "models/props_junk/traffic_cone001a.mdl",
         "models/hunter/misc/cone025x05x05.mdl",
         "models/hunter/misc/cone025x025x025.mdl",

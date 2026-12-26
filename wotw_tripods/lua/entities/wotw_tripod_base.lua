@@ -13,7 +13,7 @@ ENT.PrintName = "Tripod Base"
 ENT.Category = "War of the Worlds"
 ENT.Spawnable = false
 ENT.AdminOnly = false
-ENT.Model = "models/props_junk/watermelon01.mdl"
+ENT.Model = "models/wotw/prim_sphere.mdl"
 ENT.WOTWIsTripod = true
 
 local CLASS_TYPE = {

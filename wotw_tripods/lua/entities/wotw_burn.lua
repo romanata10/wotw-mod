@@ -8,7 +8,7 @@ ENT.PrintName = "Горящий след луча"
 ENT.Category = "War of the Worlds"
 ENT.Spawnable = false
 ENT.AdminOnly = false
-ENT.Model = "models/props_junk/watermelon01.mdl"
+ENT.Model = "models/wotw/prim_sphere.mdl"
 
 local LIFE = 5
 

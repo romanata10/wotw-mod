@@ -2,7 +2,7 @@
 -- War of the Worlds: Tripods для Garry's Mod.
 -- Загрузка общих модулей, консольные переменные, серверные утилиты.
 WOTW = WOTW or {}
-WOTW.VERSION = "v12"
+WOTW.VERSION = "v13"
 
 if SERVER then
     AddCSLuaFile("wotw/definitions.lua")
@@ -19,10 +19,10 @@ include("wotw/ik.lua")
 ------------------------------------------------------------------------
 if list then
     local npcEntries = {
-        { Class = "wotw_walker",  Name = "Ходун (Walker)",        Model = "models/props_combine/combine_mine01.mdl" },
-        { Class = "wotw_goliath", Name = "Голиаф (Goliath)",      Model = "models/props_junk/watermelon01.mdl" },
-        { Class = "wotw_white",   Name = "Белый треножник",       Model = "models/props_junk/watermelon01.mdl" },
-        { Class = "wotw_red",     Name = "Красный треножник",     Model = "models/props_junk/watermelon01.mdl" },
+        { Class = "wotw_walker",  Name = "Ходун (Walker)",        Model = "models/wotw/prim_sphere.mdl" },
+        { Class = "wotw_goliath", Name = "Голиаф (Goliath)",      Model = "models/wotw/prim_sphere.mdl" },
+        { Class = "wotw_white",   Name = "Белый треножник",       Model = "models/wotw/prim_sphere.mdl" },
+        { Class = "wotw_red",     Name = "Красный треножник",     Model = "models/wotw/prim_sphere.mdl" },
     }
     for _, e in ipairs(npcEntries) do
         list.Set("NPC", e.Class, {
