@@ -125,6 +125,23 @@ local function registerPart(self, part)
     return part
 end
 
+--- Трансформ детали через матрицу мира.
+--- Entity:SetScale в GMod нет: масштаб задаётся только матрицей,
+--- а позицию/угол тоже пишем в матрицу, чтобы SetAngles не сносил масштаб.
+local function partTransform(part, pos, ang, sx, sy, sz)
+    if not IsValid(part) then return end
+    part:EnableMatrixTransform(true)
+    local m = part:GetWorldTransformMatrix()
+    if not m then return end
+    if pos then m:SetPos(pos) end
+    if ang then m:SetAngles(ang) end
+    if sx and m.SetScale then m:SetScale(Vector(sx, sy, sz)) end
+end
+
+local function partScaleM(part, sx, sy, sz)
+    partTransform(part, nil, nil, sx, sy, sz)
+end
+
 --- Деталь корпуса/башни: pos/ang локальные, size - желаемый мировой размер.
 --- group: "body" или "turret1"/"turret2" (номер - индекс башни в определениях)
 function WOTW.RigPart(self, model, mat, pos, ang, size, group, shadow)
@@ -139,7 +156,7 @@ function WOTW.RigPart(self, model, mat, pos, ang, size, group, shadow)
     if shadow then part:DrawShadow(true) end
     local bounds = WOTW.ModelSize(model)
     local sz = size or Vector(20, 20, 20)
-    part:SetScale(Vector(sz.x / bounds.x, sz.y / bounds.y, sz.z / bounds.z))
+    partScaleM(part, sz.x / bounds.x, sz.y / bounds.y, sz.z / bounds.z)
     local entry = {
         Part = part, Pos = Vector(pos), Ang = ang or Angle(0, 0, 0),
         Size = sz, Bounds = bounds, Group = group or "body", Model = model,
@@ -171,13 +188,10 @@ function WOTW.SetSeg(entry, a, b, thick)
     if len < 0.5 then len = 0.5 end
     local mid = (a + b) * 0.5
     local t = thick or entry.Thick or 20
-    entry.Part:SetPos(mid)
     if entry.Kind == "cylZ" then
-        entry.Part:SetAngles(WOTW.AngleAlignZ(dir))
-        entry.Part:SetScale(Vector(t / entry.Bounds.x, t / entry.Bounds.y, len / entry.Bounds.z))
+        partTransform(entry.Part, mid, WOTW.AngleAlignZ(dir), t / entry.Bounds.x, t / entry.Bounds.y, len / entry.Bounds.z)
     else
-        entry.Part:SetAngles(dir:Angle())
-        entry.Part:SetScale(Vector(len / entry.Bounds.x, t / entry.Bounds.y, t / entry.Bounds.z))
+        partTransform(entry.Part, mid, dir:Angle(), len / entry.Bounds.x, t / entry.Bounds.y, t / entry.Bounds.z)
     end
 end
 
@@ -190,17 +204,17 @@ function WOTW.MakeFreePart(self, model, mat, size, shadow)
     if shadow then part:DrawShadow(true) end
     local bounds = WOTW.ModelSize(model)
     local sz = size or Vector(20, 20, 20)
-    part:SetScale(Vector(sz.x / bounds.x, sz.y / bounds.y, sz.z / bounds.z))
+    partScaleM(part, sz.x / bounds.x, sz.y / bounds.y, sz.z / bounds.z)
     return { Part = part, Bounds = bounds, Size = Vector(sz), Model = model }
 end
 
 function WOTW.SetFreePart(entry, pos, ang, sizeMul)
     if not entry or not IsValid(entry.Part) then return end
-    entry.Part:SetPos(pos)
-    if ang then entry.Part:SetAngles(ang) end
     if sizeMul then
         local s = entry.Size
-        entry.Part:SetScale(Vector(s.x * sizeMul / entry.Bounds.x, s.y * sizeMul / entry.Bounds.y, s.z * sizeMul / entry.Bounds.z))
+        partTransform(entry.Part, pos, ang, s.x * sizeMul / entry.Bounds.x, s.y * sizeMul / entry.Bounds.y, s.z * sizeMul / entry.Bounds.z)
+    else
+        partTransform(entry.Part, pos, ang, nil, nil, nil)
     end
 end
 
@@ -209,9 +223,7 @@ function WOTW.SetConeSeg(entry, a, b, baseD)
     if not entry or not IsValid(entry.Part) then return end
     local dir = b - a
     local len = math.max(dir:Length(), 0.5)
-    entry.Part:SetPos((a + b) * 0.5)
-    entry.Part:SetAngles(WOTW.AngleAlignZ(dir))
-    entry.Part:SetScale(Vector(baseD / entry.Bounds.x, baseD / entry.Bounds.y, len / entry.Bounds.z))
+    partTransform(entry.Part, (a + b) * 0.5, WOTW.AngleAlignZ(dir), baseD / entry.Bounds.x, baseD / entry.Bounds.y, len / entry.Bounds.z)
 end
 
 ------------------------------------------------------------------------
@@ -383,7 +395,10 @@ local function updateLegs(ent, visPos, visAng, def, ct, ftime)
         end
         WOTW.SetFreePart(leg.Knee, knee, nil, 1)
         WOTW.SetFreePart(leg.Ankle, foot, nil, 1)
-        if leg.Knee and IsValid(leg.Knee.Part) then leg.Knee.Part:SetAngles(visAng) end
+        if leg.Knee and IsValid(leg.Knee.Part) then
+            local ks, kb = leg.Knee.Size, leg.Knee.Bounds
+            partTransform(leg.Knee.Part, nil, visAng, ks.x / kb.x, ks.y / kb.y, ks.z / kb.z)
+        end
 
         if leg.CollarUp then
             local a = hip + (knee - hip) * 0.16
@@ -650,18 +665,12 @@ function WOTW.UpdateRig(ent)
                 local samePos = entry.LastPos and entry.LastPos:Distance(wPos) < 0.05
                 local la = entry.LastAng
                 local sameAng = la and math.abs(la.p - wAng.p) < 0.05 and math.abs(la.y - wAng.y) < 0.05 and math.abs(la.r - wAng.r) < 0.05
-                if not samePos then
-                    entry.Part:SetPos(wPos)
+                if not samePos or not sameAng or entry.ScaleMul ~= entry.LastScaleMul then
                     entry.LastPos = Vector(wPos)
-                end
-                if not sameAng then
-                    entry.Part:SetAngles(wAng)
                     entry.LastAng = wAng
-                end
-                if entry.ScaleMul ~= entry.LastScaleMul then
                     entry.LastScaleMul = entry.ScaleMul
                     local s2, b2, m2 = entry.Size, entry.Bounds, entry.ScaleMul
-                    entry.Part:SetScale(Vector(s2.x * m2 / b2.x, s2.y * m2 / b2.y, s2.z * m2 / b2.z))
+                    partTransform(entry.Part, wPos, wAng, s2.x * m2 / b2.x, s2.y * m2 / b2.y, s2.z * m2 / b2.z)
                 end
             end
         end
@@ -695,7 +704,7 @@ function WOTW.UpdateRig(ent)
             if math.abs(mul - (e.ScaleMul or 1)) > 0.01 then
                 e.ScaleMul = mul
                 local s, b = e.Size, e.Bounds
-                e.Part:SetScale(Vector(s.x * mul / b.x, s.y * mul / b.y, s.z * mul / b.z))
+                partScaleM(e.Part, s.x * mul / b.x, s.y * mul / b.y, s.z * mul / b.z)
             end
         end
     end
@@ -770,7 +779,7 @@ local function ensureSlaveGun(ent)
         part:DrawShadow(false)
         holder[#holder + 1] = part
         local bounds = WOTW.ModelSize(model)
-        part:SetScale(Vector(size.x / bounds.x, size.y / bounds.y, size.z / bounds.z))
+        partScaleM(part, size.x / bounds.x, size.y / bounds.y, size.z / bounds.z)
         return { Part = part, Bounds = bounds, Size = Vector(size), Model = model }
     end
     gun = {
@@ -794,9 +803,7 @@ local function setSegFree(entry, a, b, thick)
     if not entry or not IsValid(entry.Part) then return end
     local dir = b - a
     local len = math.max(dir:Length(), 0.5)
-    entry.Part:SetPos((a + b) * 0.5)
-    entry.Part:SetAngles(WOTW.AngleAlignZ(dir))
-    entry.Part:SetScale(Vector(thick / entry.Bounds.x, thick / entry.Bounds.y, len / entry.Bounds.z))
+    partTransform(entry.Part, (a + b) * 0.5, WOTW.AngleAlignZ(dir), thick / entry.Bounds.x, thick / entry.Bounds.y, len / entry.Bounds.z)
 end
 
 function WOTW.UpdateSlaveGuns(list)
@@ -828,8 +835,8 @@ function WOTW.UpdateSlaveGuns(list)
             WOTW.SetFreePart(gun.Body, bodyPos, fwd:Angle(), 1)
             local barrelCenter = handPos + fwd * 48 + upv * 4
             if gun.Barrel then
-                gun.Barrel.Part:SetPos(barrelCenter)
-                gun.Barrel.Part:SetAngles(WOTW.AngleAlignZ(fwd))
+                local bs, bb = gun.Barrel.Size, gun.Barrel.Bounds
+                partTransform(gun.Barrel.Part, barrelCenter, WOTW.AngleAlignZ(fwd), bs.x / bb.x, bs.y / bb.y, bs.z / bb.z)
             end
             local tipPos = handPos + fwd * 76 + upv * 4
             WOTW.SetFreePart(gun.TipGlow, tipPos, nil, 1)
@@ -870,7 +877,7 @@ local function updatePlayerBeam(ply)
         core:DrawShadow(false)
         glow:SetMaterial(M.glow_orange)
         glow:DrawShadow(false)
-        glow:SetScale(Vector(2, 2, 2))
+        partScaleM(glow, 2, 2, 2)
         b = {
             Holder = ply, Parts = { core, glow },
             Core = { Part = core, Bounds = WOTW.ModelSize(MD.Cylinder), Size = Vector(10, 10, 10) },

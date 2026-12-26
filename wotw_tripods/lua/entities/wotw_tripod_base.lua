@@ -126,6 +126,14 @@ function ENT:Initialize()
         return
     end
 
+    -- Состояние по умолчанию ставим сразу: если что-то ниже в Initialize упадёт,
+    -- Think всё равно не будет спамить ошибками на nil-полях.
+    self.Grab = { Phase = 0, Timer = 0, Victim = nil, Pos = Vector(0, 0, 0), CooldownEnd = 0, ReachDur = 0.6, HoldDur = 1, From = nil }
+    self.Thrown = {}
+    self.Legs = {}
+    self.Turrets = {}
+    self.Enemies = {}
+
     self.WOTWType = self.WOTWType or CLASS_TYPE[self:GetClass()] or "walker"
     local def = WOTW.Defs[self.WOTWType]
     self.Def = def
@@ -384,17 +392,17 @@ function ENT:MoveThink(dt, ct)
 
     -- точка назначения
     local objPos, stopDist, isEnemy = nil, 150, false
-    local grabbing = self.Grab.Phase > 0
+    local grabbing = self.Grab and self.Grab.Phase > 0
     if grabbing then
         objPos, stopDist = pos, 0
     elseif IsValid(self.MainTarget) then
         objPos = self.MainTarget:GetPos()
         isEnemy = true
         stopDist = def.StopDist
-        if def.Tentacle and def.Tentacle.Mode == "convert" and ct >= self.Grab.CooldownEnd then
+        if def.Tentacle and def.Tentacle.Mode == "convert" and (not self.Grab or ct >= self.Grab.CooldownEnd) then
             stopDist = def.ClawApproachDist or def.StopDist
         end
-        if def.Tentacle and def.Tentacle.Mode == "throw" and ct >= self.Grab.CooldownEnd then
+        if def.Tentacle and def.Tentacle.Mode == "throw" and (not self.Grab or ct >= self.Grab.CooldownEnd) then
             stopDist = def.Tentacle.Range * 0.72
         end
     else
@@ -1002,6 +1010,7 @@ function ENT:CountSlaves()
 end
 
 function ENT:GrabThink(dt, ct)
+    if not self.Grab then self.Grab = { Phase = 0, Timer = 0, Victim = nil, Pos = Vector(0, 0, 0), CooldownEnd = 0, ReachDur = 0.6, HoldDur = 1, From = nil } end
     local tDef = self.Def.Tentacle
     self.Grab.Blend = self.Grab.Blend or 0
     if not tDef then return end
@@ -1404,6 +1413,10 @@ end
 function ENT:Think()
     if CLIENT then return true end
     local ct = CurTime()
+
+    if not self.Grab then
+        self.Grab = { Phase = 0, Timer = 0, Victim = nil, Pos = Vector(0, 0, 0), CooldownEnd = 0, ReachDur = 0.6, HoldDur = 1, From = nil }
+    end
 
     if self.ExceedLimit then
         self:Remove()
